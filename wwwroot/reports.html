@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Reports · Laptop Shop Inventory</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+</head>
+<body data-page="reports">
+<div class="app-shell">
+  <div id="sidebarHost"></div>
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h1>Reports</h1>
+        <div class="subtitle">Sales & purchase performance for any date range</div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body d-flex gap-2 flex-wrap align-items-end">
+        <div>
+          <label class="form-label">From</label>
+          <input type="date" class="form-control" id="rFrom">
+        </div>
+        <div>
+          <label class="form-label">To</label>
+          <input type="date" class="form-control" id="rTo">
+        </div>
+        <button class="btn btn-accent" onclick="runReports()">Run Report</button>
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-lg-6">
+        <div class="card">
+          <div class="card-header-custom">
+            <h2>Sales</h2>
+            <span class="badge-soft ok" id="salesSummaryBadge"></span>
+          </div>
+          <div class="card-body">
+            <table class="table-clean">
+              <thead><tr><th>Invoice</th><th>Customer</th><th>Date</th><th>Total</th></tr></thead>
+              <tbody id="salesReportBody"></tbody>
+            </table>
+            <div class="empty-state" id="salesReportEmpty" style="display:none">No sales in this range.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-6">
+        <div class="card">
+          <div class="card-header-custom">
+            <h2>Purchases</h2>
+            <span class="badge-soft accent-badge" id="purchaseSummaryBadge"></span>
+          </div>
+          <div class="card-body">
+            <table class="table-clean">
+              <thead><tr><th>Purchase No.</th><th>Supplier</th><th>Date</th><th>Total</th></tr></thead>
+              <tbody id="purchaseReportBody"></tbody>
+            </table>
+            <div class="empty-state" id="purchaseReportEmpty" style="display:none">No purchases in this range.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/common.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const to = new Date();
+  const from = new Date(); from.setDate(to.getDate() - 30);
+  document.getElementById('rFrom').value = from.toISOString().slice(0,10);
+  document.getElementById('rTo').value = to.toISOString().slice(0,10);
+  runReports();
+});
+
+async function runReports() {
+  const from = document.getElementById('rFrom').value;
+  const to = document.getElementById('rTo').value;
+  if (!from || !to) return toast('Select both dates', 'error');
+
+  try {
+    const sales = await API.get(`/dashboard/sales-report?from=${from}&to=${to}`);
+    document.getElementById('salesSummaryBadge').textContent = `${sales.count} invoices · ${money(sales.totalRevenue)}`;
+    const sBody = document.getElementById('salesReportBody');
+    sBody.innerHTML = '';
+    document.getElementById('salesReportEmpty').style.display = sales.sales.length === 0 ? 'block' : 'none';
+    sales.sales.forEach(s => {
+      sBody.innerHTML += `<tr><td><a href="invoice.html?id=${s.id}"><code>${s.invoiceNo}</code></a></td><td>${s.customerName}</td><td>${fmtDate(s.saleDate)}</td><td>${money(s.totalAmount)}</td></tr>`;
+    });
+
+    const purchases = await API.get(`/dashboard/purchase-report?from=${from}&to=${to}`);
+    document.getElementById('purchaseSummaryBadge').textContent = `${purchases.count} purchases · ${money(purchases.totalCost)}`;
+    const pBody = document.getElementById('purchaseReportBody');
+    pBody.innerHTML = '';
+    document.getElementById('purchaseReportEmpty').style.display = purchases.purchases.length === 0 ? 'block' : 'none';
+    purchases.purchases.forEach(p => {
+      pBody.innerHTML += `<tr><td><code>${p.purchaseNo}</code></td><td>${p.supplierName}</td><td>${fmtDate(p.purchaseDate)}</td><td>${money(p.totalAmount)}</td></tr>`;
+    });
+  } catch (err) {
+    toastError(err);
+  }
+}
+</script>
+</body>
+</html>
